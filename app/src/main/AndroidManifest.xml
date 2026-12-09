@@ -62,8 +62,5 @@
         <receiver
             android:name=".geo.GeofenceReceiver"
             android:exported="false" />
-        <receiver
-            android:name=".sensor.PressureRecorder"
-            android:exported="false" />
     </application>
 </manifest>
