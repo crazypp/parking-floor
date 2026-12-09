@@ -160,3 +160,10 @@ UI 시안: 비공개 링크 (`PRIVATE.md`)
 - 회사 위치, 차 블루투스 이름·주소, 폰 시리얼, 실제 출퇴근 기록은 저장소에 넣지 않는다. 앱은 실행 중에 폰 안(Room/DataStore)에만 저장한다.
 - 이런 값이 필요한 메모는 `PRIVATE.md` (gitignore) 에 둔다.
 - 내보낸 CSV, DB 파일(`*.csv`, `*.db`)도 커밋하지 않는다.
+
+## 진행 상황
+- 2026-12-09 1단계 완료: 위젯 기록·표시, 층 버튼 누를 때 기압 저장 (실기기 확인)
+- 2026-12-09 2단계 구현: debug 수신기로 끊김 → 헤드업 알림(층 버튼) → 알림에서 기록 → 재연결 → 지난 기록 + 기압 3종 저장까지 실기기 확인. 실제 차로 하는 확인은 다음 출근 때.
+  - 시험 명령: `adb shell am broadcast -a app.cheungcheung.DEBUG_CAR -n app.cheungcheung/.debug.DebugCarReceiver --ez connected false --ez force true`
+  - 주의: `am force-stop` 하면 앱을 다시 열기 전까지 블루투스 이벤트를 못 받는다. 시험 뒤에는 앱을 한 번 실행한다.
+  - 삼성 접힌 알림/헤드업은 커스텀 뷰(층 버튼 줄)만 보여 질문 문구가 안 보인다. 펼치면 질문 + 버튼.
