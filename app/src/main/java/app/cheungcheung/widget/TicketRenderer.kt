@@ -97,7 +97,7 @@ object TicketRenderer {
         })
 
         // 왼쪽 위 이름표
-        val labelP = paint(pal.sub, mono, 11 * d).apply { letterSpacing = 0.06f }
+        val labelP = paint(pal.sub, Typeface.DEFAULT, 11 * d)
         c.drawText("층층 · 회사 주차장", 18 * d, 14 * d - labelP.ascent(), labelP)
 
         // 도장
@@ -120,7 +120,7 @@ object TicketRenderer {
         // 오른쪽: 라벨 / 시각 / 날짜
         val (label, time, date) = texts(state)
         val rx = w - 18 * d
-        val l1 = paint(pal.sub, mono, 11 * d).apply { textAlign = Paint.Align.RIGHT }
+        val l1 = paint(pal.sub, Typeface.DEFAULT, 11 * d).apply { textAlign = Paint.Align.RIGHT }
         val l2 = paint(if (state.active || floor == null) pal.ink else pal.faded, monoSemi, 22 * d).apply { textAlign = Paint.Align.RIGHT }
         val l3 = paint(pal.sub, mono, 13 * d).apply { textAlign = Paint.Align.RIGHT }
         val blockH = 14 * d + 4 * d + 28 * d + 4 * d + 16 * d
@@ -152,7 +152,7 @@ object TicketRenderer {
         val (barlow, mono, monoSemi) = fonts(ctx)
         c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), 6 * d, 6 * d, paint(pal.paper))
         val (label, time, date) = texts(state)
-        val small = paint(pal.sub, mono, 11 * d)
+        val small = paint(pal.sub, Typeface.DEFAULT, 11 * d)
         c.drawText("층층", 14 * d, 14 * d - small.ascent(), small)
         small.textAlign = Paint.Align.RIGHT
         c.drawText(date.take(5), w - 14 * d, 14 * d - small.ascent(), small)

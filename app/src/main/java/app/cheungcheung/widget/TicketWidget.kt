@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
@@ -30,12 +31,10 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
-import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
-import androidx.glance.layout.width
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import app.cheungcheung.data.Floors
@@ -79,14 +78,16 @@ class TicketWidget : GlanceAppWidget() {
             } else {
                 Column(modifier = GlanceModifier.fillMaxSize()) {
                     Box(modifier = GlanceModifier.fillMaxWidth().height(g.tearYDp.dp).clickable(openApp)) {}
+                    // Glance Row 는 자식이 10개까지라 Spacer 대신 버튼마다 좌우 여백(간격/2)을 준다.
                     Row(
-                        modifier = GlanceModifier.fillMaxWidth().height(g.buttonAreaDp.dp).padding(horizontal = g.buttonPadDp.dp),
+                        modifier = GlanceModifier.fillMaxWidth().height(g.buttonAreaDp.dp)
+                            .padding(horizontal = (g.buttonPadDp - g.buttonGapDp / 2).dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         for (i in 1..Floors.COUNT) {
-                            if (i > 1) Spacer(modifier = GlanceModifier.width(g.buttonGapDp.dp))
                             Box(
                                 modifier = GlanceModifier.defaultWeight().height(g.buttonHeightDp.dp)
+                                    .padding(horizontal = (g.buttonGapDp / 2).dp)
                                     .semantics { contentDescription = Floors.name(i) + "에 주차" }
                                     .clickable(actionRunCallback<RecordFloorAction>(actionParametersOf(FloorKey to i))),
                             ) {}
@@ -98,14 +99,17 @@ class TicketWidget : GlanceAppWidget() {
     }
 }
 
+const val TAG = "Cheungcheung"
 val FloorKey = ActionParameters.Key<Int>("floor")
 
 class RecordFloorAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val floor = parameters[FloorKey] ?: return
         val id = Repo.recordFloor(context, floor, "widget")
+        Log.i(TAG, "widget record B$floor id=$id")
         Widgets.refresh(context)
         val (hPa, n) = Pressure.sample(context)
+        Log.i(TAG, "pressure id=$id hPa=$hPa samples=$n")
         Repo.savePressureAtRecord(context, id, hPa, n)
     }
 }
