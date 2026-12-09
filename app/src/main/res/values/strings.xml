@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">층층</string>
+    <string name="widget_label">층층 주차권</string>
+    <string name="widget_desc">주차한 층을 버튼 한 번으로 기록</string>
+</resources>

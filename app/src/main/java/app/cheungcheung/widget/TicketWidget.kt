@@ -1,0 +1,148 @@
+package app.cheungcheung.widget
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
+import androidx.glance.action.actionStartActivity
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
+import app.cheungcheung.data.Floors
+import app.cheungcheung.data.Repo
+import app.cheungcheung.data.TicketState
+import app.cheungcheung.sensor.Pressure
+import app.cheungcheung.ui.MainActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.ZoneId
+
+class TicketWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val state = Repo.current(context)
+        provideContent { Content(state) }
+    }
+
+    @Composable
+    private fun Content(state: TicketState) {
+        val context = LocalContext.current
+        val size = LocalSize.current
+        val g = TicketGeometry(size.width.value, size.height.value)
+        val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val bmp = TicketRenderer.render(context, state, size.width.value, size.height.value, dark)
+        val desc = state.floor?.let { "주차한 층 " + Floors.name(it) } ?: "주차 기록 없음"
+        val openApp = actionStartActivity<MainActivity>()
+
+        Box(modifier = GlanceModifier.fillMaxSize()) {
+            Image(
+                provider = ImageProvider(bmp),
+                contentDescription = desc,
+                contentScale = ContentScale.FillBounds,
+                modifier = GlanceModifier.fillMaxSize(),
+            )
+            if (g.compact) {
+                Box(modifier = GlanceModifier.fillMaxSize().clickable(openApp)) {}
+            } else {
+                Column(modifier = GlanceModifier.fillMaxSize()) {
+                    Box(modifier = GlanceModifier.fillMaxWidth().height(g.tearYDp.dp).clickable(openApp)) {}
+                    Row(
+                        modifier = GlanceModifier.fillMaxWidth().height(g.buttonAreaDp.dp).padding(horizontal = g.buttonPadDp.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        for (i in 1..Floors.COUNT) {
+                            if (i > 1) Spacer(modifier = GlanceModifier.width(g.buttonGapDp.dp))
+                            Box(
+                                modifier = GlanceModifier.defaultWeight().height(g.buttonHeightDp.dp)
+                                    .semantics { contentDescription = Floors.name(i) + "에 주차" }
+                                    .clickable(actionRunCallback<RecordFloorAction>(actionParametersOf(FloorKey to i))),
+                            ) {}
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+val FloorKey = ActionParameters.Key<Int>("floor")
+
+class RecordFloorAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val floor = parameters[FloorKey] ?: return
+        val id = Repo.recordFloor(context, floor, "widget")
+        Widgets.refresh(context)
+        val (hPa, n) = Pressure.sample(context)
+        Repo.savePressureAtRecord(context, id, hPa, n)
+    }
+}
+
+class TicketWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = TicketWidget()
+}
+
+object Widgets {
+    /** 위젯을 다시 그리고, 자정에 "지난 기록"으로 바뀌도록 한 번 예약한다. */
+    suspend fun refresh(context: Context) {
+        TicketWidget().updateAll(context)
+        scheduleMidnight(context)
+    }
+
+    private fun scheduleMidnight(context: Context) {
+        val am = context.getSystemService(AlarmManager::class.java) ?: return
+        val zone = ZoneId.systemDefault()
+        val at = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() + 5_000
+        val pi = PendingIntent.getBroadcast(
+            context, 1, Intent(context, MidnightReceiver::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        // 비정확 · 깨우지 않음: 다음에 폰이 깨어 있을 때 실행된다. 배터리 영향 없음.
+        am.set(AlarmManager.RTC, at, pi)
+    }
+}
+
+class MidnightReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.Default).launch {
+            try {
+                TicketWidget().updateAll(context)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+}
