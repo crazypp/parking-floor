@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import app.cheungcheung.data.Events
 import app.cheungcheung.data.Repo
 import app.cheungcheung.data.Settings
 import app.cheungcheung.geo.CompanyFence
@@ -56,10 +57,16 @@ object CarEvents {
         CompanyFence.disarm(context)
         val commute = s.isCommuteTime(LocalDateTime.now())
         Log.i(TAG, "car disconnected commute=$commute force=$force notify=${s.notifyEnabled}")
-        if (!(commute || force) || !s.notifyEnabled) return
+        if (!(commute || force) || !s.notifyEnabled) {
+            Events.log(context, "차 연결 끊김 · 출근 시간대 아님")
+            return
+        }
         val near = CompanyFence.isNearCompany(context, s, now)
-        Log.i(TAG, "near company=$near")
-        if (near == false && !force) return
+        if (near == false && !force) {
+            Events.log(context, "차 연결 끊김 · 회사 근처 아님")
+            return
+        }
+        Events.log(context, "차 연결 끊김 · " + when (near) { true -> "회사 근처"; null -> "위치 모름"; false -> "시험" } + " · 알림 보냄")
         val arrived = s.arrivedAt?.takeIf { now - it in 0..CompanyFence.ARRIVAL_VALID_MS }
         val id = Repo.onCarParked(context, now, arrived,
             if (arrived != null) s.groundPressure else null, s.groundSamples)
@@ -78,6 +85,7 @@ object CarEvents {
         if (!fade) return
         val id = Repo.onCarReturned(context, now)
         Log.i(TAG, "car connected, returned id=$id")
+        if (id != null) Events.log(context, "차 다시 연결 · 지난 기록으로")
         Widgets.refresh(context)
         if (id != null) {
             val (hPa, n) = Pressure.sample(context)

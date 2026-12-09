@@ -1,5 +1,6 @@
 package app.cheungcheung.data
 
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Database
@@ -63,9 +64,29 @@ interface ParkingDao {
 
     @Delete
     suspend fun delete(r: ParkingRecord)
+
+    @Query("SELECT * FROM parking_record ORDER BY id")
+    suspend fun all(): List<ParkingRecord>
+
+    @Query("DELETE FROM parking_record")
+    suspend fun deleteAll()
+
+    @Insert
+    suspend fun insertEvent(e: EventLog)
+
+    @Query("DELETE FROM event_log WHERE id NOT IN (SELECT id FROM event_log ORDER BY id DESC LIMIT :keep)")
+    suspend fun trimEvents(keep: Int)
+
+    @Query("SELECT * FROM event_log ORDER BY id DESC LIMIT :limit")
+    fun eventsFlow(limit: Int): Flow<List<EventLog>>
 }
 
-@Database(entities = [ParkingRecord::class], version = 1, exportSchema = true)
+@Database(
+    entities = [ParkingRecord::class, EventLog::class],
+    version = 2,
+    exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): ParkingDao
 

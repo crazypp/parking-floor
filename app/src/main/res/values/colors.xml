@@ -1,11 +1,14 @@
 <resources>
-    <color name="floor1">#C8402A</color>
-    <color name="floor2">#A8740A</color>
-    <color name="floor3">#2F7D46</color>
-    <color name="floor4">#13708A</color>
-    <color name="floor5">#2C4A97</color>
-    <color name="floor6">#74469A</color>
-    <color name="floor7">#7B4B2E</color>
+    <color name="ink0">#C8402A</color>
+    <color name="ink1">#A8740A</color>
+    <color name="ink2">#2F7D46</color>
+    <color name="ink3">#13708A</color>
+    <color name="ink4">#2C4A97</color>
+    <color name="ink5">#74469A</color>
+    <color name="ink6">#7B4B2E</color>
+    <color name="ink7">#A33A6B</color>
+    <color name="ink8">#6B7A1F</color>
+    <color name="ink9">#3E3C36</color>
     <color name="paper">#F3EFE4</color>
     <color name="notif_ink">#23221F</color>
     <color name="notif_sub">#5E5B53</color>

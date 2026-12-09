@@ -40,7 +40,9 @@ import androidx.glance.layout.padding
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import app.cheungcheung.data.AppDb
-import app.cheungcheung.data.Floors
+import app.cheungcheung.data.Events
+import app.cheungcheung.data.AppSettings
+import app.cheungcheung.data.Settings
 import app.cheungcheung.data.Repo
 import app.cheungcheung.data.TicketState
 import app.cheungcheung.sensor.Pressure
@@ -57,21 +59,28 @@ class TicketWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val dao = AppDb.get(context).dao()
         val initial = dao.latest()
+        val initialSettings = Settings.get(context)
         provideContent {
-            // 세션이 살아 있는 동안 update 는 다시 그리기만 하므로, DB 를 Flow 로 구독해야 최신 기록이 보인다.
+            // 세션이 살아 있는 동안 update 는 다시 그리기만 하므로, DB·설정을 Flow 로 구독해야 최신 값이 보인다.
             val record by dao.latestFlow().collectAsState(initial = initial)
-            Content(Repo.stateOf(record))
+            val s by Settings.flow(context).collectAsState(initial = initialSettings)
+            Content(Repo.stateOf(record), s)
         }
     }
 
     @Composable
-    private fun Content(state: TicketState) {
+    private fun Content(state: TicketState, s: AppSettings) {
         val context = LocalContext.current
         val size = LocalSize.current
         val g = TicketGeometry(size.width.value, size.height.value)
-        val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val bmp = TicketRenderer.render(context, state, size.width.value, size.height.value, dark)
-        val desc = state.floor?.let { "주차한 층 " + Floors.name(it) } ?: "주차 기록 없음"
+        val spec = s.floors
+        val dark = when (s.widgetTheme) {
+            1 -> false
+            2 -> true
+            else -> (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        }
+        val bmp = TicketRenderer.render(context, state, spec, size.width.value, size.height.value, dark)
+        val desc = state.floor?.let { "주차한 층 " + spec.name(it) } ?: "주차 기록 없음"
         val openApp = actionStartActivity<MainActivity>()
 
         Box(modifier = GlanceModifier.fillMaxSize()) {
@@ -92,11 +101,11 @@ class TicketWidget : GlanceAppWidget() {
                             .padding(horizontal = (g.buttonPadDp - g.buttonGapDp / 2).dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        for (i in 1..Floors.COUNT) {
+                        for (i in 1..spec.count) {
                             Box(
                                 modifier = GlanceModifier.defaultWeight().height(g.buttonHeightDp.dp)
                                     .padding(horizontal = (g.buttonGapDp / 2).dp)
-                                    .semantics { contentDescription = Floors.name(i) + "에 주차" }
+                                    .semantics { contentDescription = spec.name(i) + "에 주차" }
                                     .clickable(actionRunCallback<RecordFloorAction>(actionParametersOf(FloorKey to i))),
                             ) {}
                         }
@@ -114,10 +123,9 @@ class RecordFloorAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val floor = parameters[FloorKey] ?: return
         val id = Repo.recordFloor(context, floor, "widget")
-        Log.i(TAG, "widget record B$floor id=$id")
+        Events.log(context, "위젯에서 ${Settings.get(context).floors.name(floor)} 기록")
         Widgets.refresh(context)
         val (hPa, n) = Pressure.sample(context)
-        Log.i(TAG, "pressure id=$id hPa=$hPa samples=$n")
         Repo.savePressureAtRecord(context, id, hPa, n)
     }
 }

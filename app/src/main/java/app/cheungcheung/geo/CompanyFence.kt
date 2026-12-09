@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.util.Log
 import app.cheungcheung.data.AppSettings
+import app.cheungcheung.data.Events
 import app.cheungcheung.data.Settings
 import app.cheungcheung.sensor.Pressure
 import app.cheungcheung.widget.TAG
@@ -63,7 +64,7 @@ object CompanyFence {
             .addGeofence(fence)
             .build()
         runCatching { LocationServices.getGeofencingClient(ctx).addGeofences(req, pendingIntent(ctx)).await() }
-            .onSuccess { Log.i(TAG, "fence armed r=${s.companyRadius}") }
+            .onSuccess { Events.log(ctx, "출근길 시작 · 회사 지오펜스 켬") }
             .onFailure { Log.w(TAG, "fence arm failed: $it") }
     }
 
@@ -78,7 +79,7 @@ object CompanyFence {
         Settings.setArrived(ctx, now)
         val (hPa, n) = Pressure.sample(ctx)
         Settings.setGroundPressure(ctx, hPa, n)
-        Log.i(TAG, "fence enter, ground hPa=$hPa samples=$n")
+        Events.log(ctx, "회사 도착 (지상 기압 ${hPa ?: "-"} hPa)")
     }
 
     /**

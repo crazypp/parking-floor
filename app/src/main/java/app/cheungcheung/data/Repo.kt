@@ -5,19 +5,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** 층 개수, 이름, 잉크 색. 설정 화면이 생기면 DataStore 로 옮긴다. */
-object Floors {
-    const val COUNT = 7
-    fun name(floor: Int) = "B$floor"
-
-    /** 라이트 테마 잉크 (디자인 시안 그대로) */
-    val ink = intArrayOf(0xFFC8402A.toInt(), 0xFFA8740A.toInt(), 0xFF2F7D46.toInt(), 0xFF13708A.toInt(),
-        0xFF2C4A97.toInt(), 0xFF74469A.toInt(), 0xFF7B4B2E.toInt())
-    /** 다크 테마 잉크 */
-    val inkDark = intArrayOf(0xFFF07A5E.toInt(), 0xFFE0A93A.toInt(), 0xFF5FB878.toInt(), 0xFF4FB3CC.toInt(),
-        0xFF8AA2E6.toInt(), 0xFFB58BD9.toInt(), 0xFFC99470.toInt())
-}
-
 /** 위젯·앱이 그리는 현재 주차권 상태 */
 data class TicketState(
     val record: ParkingRecord?,

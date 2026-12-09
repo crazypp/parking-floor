@@ -1,0 +1,137 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "e769512b93786d0b71b3326e49d83e53",
+    "entities": [
+      {
+        "tableName": "parking_record",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, `floor` INTEGER, `recordedAt` INTEGER, `source` TEXT, `arrivedAt` INTEGER, `btDisconnectAt` INTEGER, `btReconnectAt` INTEGER, `pGround` REAL, `pGroundAt` INTEGER, `pParked` REAL, `pParkedAt` INTEGER, `pAtRecord` REAL, `pReturn` REAL, `pReturnAt` INTEGER, `pSamples` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "floor",
+            "columnName": "floor",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "recordedAt",
+            "columnName": "recordedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "arrivedAt",
+            "columnName": "arrivedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "btDisconnectAt",
+            "columnName": "btDisconnectAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "btReconnectAt",
+            "columnName": "btReconnectAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "pGround",
+            "columnName": "pGround",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "pGroundAt",
+            "columnName": "pGroundAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "pParked",
+            "columnName": "pParked",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "pParkedAt",
+            "columnName": "pParkedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "pAtRecord",
+            "columnName": "pAtRecord",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "pReturn",
+            "columnName": "pReturn",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "pReturnAt",
+            "columnName": "pReturnAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "pSamples",
+            "columnName": "pSamples",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "event_log",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `at` INTEGER NOT NULL, `msg` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "at",
+            "columnName": "at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "msg",
+            "columnName": "msg",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e769512b93786d0b71b3326e49d83e53')"
+    ]
+  }
+}

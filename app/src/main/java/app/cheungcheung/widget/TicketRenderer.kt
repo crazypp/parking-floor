@@ -9,7 +9,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Typeface
-import app.cheungcheung.data.Floors
+import app.cheungcheung.data.FloorSpec
 import app.cheungcheung.data.Repo
 import app.cheungcheung.data.TicketState
 import java.time.format.DateTimeFormatter
@@ -33,7 +33,6 @@ object TicketRenderer {
         val sub = if (dark) 0xFFABA597.toInt() else 0xFF5E5B53.toInt()
         val line = if (dark) 0xFF4A4842.toInt() else 0xFFD6CFBE.toInt()
         val faded = if (dark) 0xFF6F6B62.toInt() else 0xFFA9A497.toInt()
-        val floors = if (dark) Floors.inkDark else Floors.ink
     }
 
     private var fonts: Triple<Typeface, Typeface, Typeface>? = null
@@ -61,7 +60,7 @@ object TicketRenderer {
         return Triple(label, time, date)
     }
 
-    fun render(ctx: Context, state: TicketState, widthDp: Float, heightDp: Float, dark: Boolean, maxPixels: Int = 900_000): Bitmap {
+    fun render(ctx: Context, state: TicketState, spec: FloorSpec, widthDp: Float, heightDp: Float, dark: Boolean, maxPixels: Int = 900_000): Bitmap {
         val g = TicketGeometry(widthDp, heightDp)
         var d = ctx.resources.displayMetrics.density
         val px = widthDp * heightDp * d * d
@@ -71,7 +70,7 @@ object TicketRenderer {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val pal = Palette(dark)
-        if (g.compact) drawCompact(ctx, c, state, w, h, d, pal) else drawFull(ctx, c, state, g, w, h, d, pal)
+        if (g.compact) drawCompact(ctx, c, state, spec, dark, w, h, d, pal) else drawFull(ctx, c, state, spec, dark, g, w, h, d, pal)
         return bmp
     }
 
@@ -81,7 +80,7 @@ object TicketRenderer {
         if (sizePx > 0) textSize = sizePx
     }
 
-    private fun drawFull(ctx: Context, c: Canvas, state: TicketState, g: TicketGeometry, w: Int, h: Int, d: Float, pal: Palette) {
+    private fun drawFull(ctx: Context, c: Canvas, state: TicketState, spec: FloorSpec, dark: Boolean, g: TicketGeometry, w: Int, h: Int, d: Float, pal: Palette) {
         val (barlow, mono, monoSemi) = fonts(ctx)
         val tearY = g.tearYDp * d
 
@@ -113,8 +112,8 @@ object TicketRenderer {
             val tp = paint(pal.sub, null, 13 * d).apply { textAlign = Paint.Align.CENTER }
             c.drawText("기록 없음", box.centerX(), box.centerY() - (tp.ascent() + tp.descent()) / 2, tp)
         } else {
-            val color = if (state.active) pal.floors[floor - 1] else pal.faded
-            drawStamp(c, box, Floors.name(floor), color, barlow, d, -4f)
+            val color = if (state.active) spec.ink(floor, dark) else pal.faded
+            drawStamp(c, box, spec.short(floor), color, barlow, d, -4f)
         }
 
         // 오른쪽: 라벨 / 시각 / 날짜
@@ -132,23 +131,26 @@ object TicketRenderer {
         // 층 버튼
         val pad = g.buttonPadDp * d
         val gap = g.buttonGapDp * d
-        val bw = (w - 2 * pad - (Floors.COUNT - 1) * gap) / Floors.COUNT
+        val n = spec.count
+        val bw = (w - 2 * pad - (n - 1) * gap) / n
         val bh = g.buttonHeightDp * d
         val by = tearY + (h - tearY - bh) / 2
         val tp = paint(0, barlow, (bh * 0.44f).coerceAtMost(22 * d)).apply { textAlign = Paint.Align.CENTER }
-        for (i in 0 until Floors.COUNT) {
+        for (i in 0 until n) {
             val r = RectF(pad + i * (bw + gap), by, pad + i * (bw + gap) + bw, by + bh)
-            val col = pal.floors[i]
+            val col = spec.ink(i + 1, dark)
             val on = state.active && floor == i + 1
             if (on) c.drawRoundRect(r, 4 * d, 4 * d, paint(col))
             c.drawRoundRect(RectF(r.left + d, r.top + d, r.right - d, r.bottom - d), 4 * d, 4 * d,
                 paint(col).apply { style = Paint.Style.STROKE; strokeWidth = 2 * d })
             tp.color = if (on) pal.paper else col
-            c.drawText(Floors.name(i + 1), r.centerX(), r.centerY() - (tp.ascent() + tp.descent()) / 2, tp)
+            val label = spec.short(i + 1)
+            tp.textSize = (bh * 0.44f).coerceAtMost(22 * d).coerceAtMost(bw * 0.9f / (label.length.coerceAtLeast(2) * 0.5f))
+            c.drawText(label, r.centerX(), r.centerY() - (tp.ascent() + tp.descent()) / 2, tp)
         }
     }
 
-    private fun drawCompact(ctx: Context, c: Canvas, state: TicketState, w: Int, h: Int, d: Float, pal: Palette) {
+    private fun drawCompact(ctx: Context, c: Canvas, state: TicketState, spec: FloorSpec, dark: Boolean, w: Int, h: Int, d: Float, pal: Palette) {
         val (barlow, mono, monoSemi) = fonts(ctx)
         c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), 6 * d, 6 * d, paint(pal.paper))
         val (label, time, date) = texts(state)
@@ -166,7 +168,7 @@ object TicketRenderer {
             c.drawText("눌러서 기록", w / 2f, h / 2f, tp)
             return
         }
-        drawStamp(c, box, Floors.name(floor), if (state.active) pal.floors[floor - 1] else pal.faded, barlow, d, -4f)
+        drawStamp(c, box, spec.short(floor), if (state.active) spec.ink(floor, dark) else pal.faded, barlow, d, -4f)
         val bottom = paint(if (state.active) pal.ink else pal.sub, if (state.active) monoSemi else mono, 14 * d).apply { textAlign = Paint.Align.CENTER }
         c.drawText(if (state.active) time else label.substringBefore(" ·"), w / 2f, h - 12 * d, bottom)
     }
@@ -181,6 +183,8 @@ object TicketRenderer {
         val inner = paint(color).apply { style = Paint.Style.STROKE; strokeWidth = 2 * d; this.alpha = alpha }
         c.drawRoundRect(RectF(box.left + 7 * d, box.top + 7 * d, box.right - 7 * d, box.bottom - 7 * d), 3 * d, 3 * d, inner)
         val tp = paint(color, tf, box.height() * 0.72f).apply { textAlign = Paint.Align.CENTER; this.alpha = alpha }
+        val maxW = box.width() - 18 * d
+        if (tp.measureText(text) > maxW) tp.textSize *= maxW / tp.measureText(text)
         c.drawText(text, box.centerX(), box.centerY() - (tp.ascent() + tp.descent()) / 2, tp)
         c.restore()
     }

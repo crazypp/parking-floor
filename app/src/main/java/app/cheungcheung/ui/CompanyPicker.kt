@@ -51,33 +51,8 @@ private val LineC = Color(0xFFD6CFBE)
 private val Green = Color(0xFF2F7D46)
 private val Red = Color(0xFFB23A25)
 
-/** 홈 화면의 회사 상태 줄. 누르면 회사 위치 등록 */
 @Composable
-fun CompanyStatus(mono: FontFamily) {
-    val ctx = LocalContext.current
-    val s by Settings.flow(ctx).collectAsState(initial = AppSettings())
-    var open by remember { mutableStateOf(false) }
-    val always = CompanyFence.hasFine(ctx) && CompanyFence.hasBackground(ctx)
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { open = true },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(Modifier.size(8.dp).background(if (s.hasCompany && always) Green else Red, CircleShape))
-        Text(
-            when {
-                !s.hasCompany -> "회사 위치 없음 · 회사에서 눌러서 등록"
-                !always -> "위치 권한을 '항상 허용'으로 바꿔 주세요"
-                else -> "회사 근처에서만 알림 · 반경 ${s.companyRadius}m"
-            },
-            color = SubC, fontSize = 13.sp,
-        )
-    }
-    if (open) CompanyDialog(s, mono) { open = false }
-}
-
-@Composable
-private fun CompanyDialog(s: AppSettings, mono: FontFamily, onClose: () -> Unit) {
+fun CompanyDialog(s: AppSettings, mono: FontFamily, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }

@@ -65,32 +65,6 @@ fun RequestPermissionsOnce() {
     }
 }
 
-/** 홈 화면의 "자동 알림" 상태 줄. 누르면 내 차 고르기 */
-@Composable
-fun CarStatus(mono: FontFamily) {
-    val ctx = LocalContext.current
-    val s by Settings.flow(ctx).collectAsState(initial = AppSettings())
-    var open by remember { mutableStateOf(false) }
-    val ready = s.carAddress != null && s.notifyEnabled && perms.all { ctx.granted(it) }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { open = true },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(Modifier.size(8.dp).background(if (ready) Green else Red, CircleShape))
-        Text(
-            when {
-                s.carAddress == null -> "자동 알림 꺼짐 · 눌러서 내 차 고르기"
-                !perms.all { ctx.granted(it) } -> "알림·블루투스 권한이 필요해요"
-                else -> "자동 알림 켜짐 · ${s.carName} · 평일 %02d:%02d~%02d:%02d".format(
-                    s.windowStart / 60, s.windowStart % 60, s.windowEnd / 60, s.windowEnd % 60)
-            },
-            color = SubC, fontSize = 13.sp,
-        )
-    }
-    if (open) CarPickerDialog(current = s.carAddress, mono = mono) { open = false }
-}
-
 private data class Dev(val address: String, val name: String, val isCar: Boolean)
 
 @SuppressLint("MissingPermission")
@@ -103,7 +77,7 @@ private fun bonded(ctx: Context): List<Dev> {
 }
 
 @Composable
-private fun CarPickerDialog(current: String?, mono: FontFamily, onClose: () -> Unit) {
+fun CarPickerDialog(current: String?, mono: FontFamily, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val devices = remember { bonded(ctx) }

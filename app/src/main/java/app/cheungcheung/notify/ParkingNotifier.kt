@@ -9,13 +9,16 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.view.View
 import android.util.Log
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.cheungcheung.R
 import app.cheungcheung.data.AppDb
-import app.cheungcheung.data.Floors
+import app.cheungcheung.data.Events
+import app.cheungcheung.data.FloorSpec
 import app.cheungcheung.data.Repo
 import app.cheungcheung.data.Settings
 import app.cheungcheung.sensor.Pressure
@@ -34,6 +37,8 @@ object ParkingNotifier {
     private const val ID_DONE = 2
     const val EXTRA_FLOOR = "floor"
     const val EXTRA_RECORD = "record"
+    /** 상태 점검의 시험 알림: 버튼을 눌러도 기록하지 않는다 */
+    const val TEST_RECORD = -1L
     private val hm = DateTimeFormatter.ofPattern("HH:mm")
 
     fun ensureChannels(context: Context) {
@@ -50,26 +55,45 @@ object ParkingNotifier {
     private fun canPost(context: Context) =
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    /** "몇 층에 주차했어요?" + B1~B7. [reminder] 면 다시 묻는 알림 */
-    fun ask(context: Context, recordId: Long, disconnectedAt: Long, reminder: Boolean = false) {
-        if (!canPost(context)) { Log.w(TAG, "notification permission missing"); return }
-        ensureChannels(context)
-        val sub = (if (reminder) "아직 기록 전이에요 · " else "") +
-            Repo.millisToLocal(disconnectedAt).format(hm) + " 차 블루투스 연결 끊김"
+    private val buttonIds = intArrayOf(R.id.f1, R.id.f2, R.id.f3, R.id.f4, R.id.f5, R.id.f6, R.id.f7, R.id.f8, R.id.f9, R.id.f10)
+    private val inkBg = intArrayOf(R.drawable.notif_ink0, R.drawable.notif_ink1, R.drawable.notif_ink2, R.drawable.notif_ink3,
+        R.drawable.notif_ink4, R.drawable.notif_ink5, R.drawable.notif_ink6, R.drawable.notif_ink7, R.drawable.notif_ink8, R.drawable.notif_ink9)
 
-        val small = RemoteViews(context.packageName, R.layout.notif_floors_small)
-        val big = RemoteViews(context.packageName, R.layout.notif_floors_big)
-        big.setTextViewText(R.id.sub, sub)
-        val ids = intArrayOf(R.id.f1, R.id.f2, R.id.f3, R.id.f4, R.id.f5, R.id.f6, R.id.f7)
-        for (i in 1..Floors.COUNT) {
+    /** 설정한 층 수·이름·색으로 버튼을 채우고 나머지는 숨긴다 */
+    private fun bindFloors(context: Context, v: RemoteViews, spec: FloorSpec, recordId: Long) {
+        val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        for (i in 1..buttonIds.size) {
+            val id = buttonIds[i - 1]
+            if (i > spec.count) { v.setViewVisibility(id, View.GONE); continue }
+            v.setViewVisibility(id, View.VISIBLE)
+            v.setTextViewText(id, spec.short(i))
+            v.setTextColor(id, spec.ink(i, dark))
+            v.setInt(id, "setBackgroundResource", inkBg[spec.inkIndex(i)])
+            v.setContentDescription(id, spec.name(i) + "에 주차")
             val pi = PendingIntent.getBroadcast(
                 context, 100 + i,
                 Intent(context, FloorActionReceiver::class.java).putExtra(EXTRA_FLOOR, i).putExtra(EXTRA_RECORD, recordId),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-            small.setOnClickPendingIntent(ids[i - 1], pi)
-            big.setOnClickPendingIntent(ids[i - 1], pi)
+            v.setOnClickPendingIntent(id, pi)
         }
+    }
+
+    /** "몇 층에 주차했어요?" + 층 버튼. [reminder] 면 다시 묻는 알림 */
+    suspend fun ask(context: Context, recordId: Long, disconnectedAt: Long, reminder: Boolean = false) {
+        val s = Settings.get(context)
+        if (!canPost(context)) { Log.w(TAG, "notification permission missing"); return }
+        ensureChannels(context)
+        val sub = (if (recordId == TEST_RECORD) "시험 알림 · 눌러도 기록하지 않아요 · " else "") +
+            (if (reminder) "아직 기록 전이에요 · " else "") +
+            Repo.millisToLocal(disconnectedAt).format(hm) + " 차 블루투스 연결 끊김"
+
+        val small = RemoteViews(context.packageName, R.layout.notif_floors_small)
+        val big = RemoteViews(context.packageName, R.layout.notif_floors_big)
+        big.setTextViewText(R.id.sub, sub)
+        bindFloors(context, small, s.floors, recordId)
+        bindFloors(context, big, s.floors, recordId)
+        val visibility = if (s.lockscreenButtons) NotificationCompat.VISIBILITY_PUBLIC else NotificationCompat.VISIBILITY_PRIVATE
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
@@ -85,7 +109,7 @@ object ParkingNotifier {
             .setContentIntent(open)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(visibility)
             .setOnlyAlertOnce(false)
             .setAutoCancel(false)
             .setTimeoutAfter(3 * 60 * 60 * 1000L)
@@ -99,14 +123,15 @@ object ParkingNotifier {
     }
 
     /** 기록 직후 3초만 보이는 확인 */
-    fun done(context: Context, floor: Int, at: Long) {
+    suspend fun done(context: Context, floor: Int, at: Long) {
         if (!canPost(context)) return
+        val spec = Settings.get(context).floors
         ensureChannels(context)
         val n = NotificationCompat.Builder(context, CHANNEL_DONE)
             .setSmallIcon(R.drawable.ic_stat_parking)
-            .setContentTitle(Floors.name(floor) + "에 주차했어요 · " + Repo.millisToLocal(at).format(hm))
+            .setContentTitle(spec.name(floor) + "에 주차했어요 · " + Repo.millisToLocal(at).format(hm))
             .setContentText("위젯에 표시했어요")
-            .setColor(Floors.ink[floor - 1])
+            .setColor(spec.ink(floor))
             .setTimeoutAfter(3000)
             .setAutoCancel(true)
             .build()
@@ -134,12 +159,19 @@ object ParkingNotifier {
 class FloorActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val floor = intent.getIntExtra(ParkingNotifier.EXTRA_FLOOR, 0)
-        if (floor !in 1..Floors.COUNT) return
+        val record = intent.getLongExtra(ParkingNotifier.EXTRA_RECORD, 0)
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
+                val spec = Settings.get(context).floors
+                if (floor !in 1..spec.count) return@launch
+                if (record == ParkingNotifier.TEST_RECORD) {
+                    ParkingNotifier.cancelAsk(context)
+                    Events.log(context, "시험 알림에서 ${spec.name(floor)} 누름 (기록 안 함)")
+                    return@launch
+                }
                 val id = Repo.recordFloor(context, floor, "notification")
-                Log.i(TAG, "notification record B$floor id=$id")
+                Events.log(context, "알림에서 ${spec.name(floor)} 기록")
                 ParkingNotifier.cancelAsk(context)
                 ParkingNotifier.done(context, floor, System.currentTimeMillis())
                 Widgets.refresh(context)
@@ -162,7 +194,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 val r = AppDb.get(context).dao().byId(id)
                 if (r != null && r.floor == null && r.btReconnectAt == null && r.date == Repo.today() &&
                     Settings.get(context).notifyEnabled) {
-                    Log.i(TAG, "reminder for id=$id")
+                    Events.log(context, "기록 전이라 다시 물어봄")
                     ParkingNotifier.ask(context, id, r.btDisconnectAt ?: System.currentTimeMillis(), reminder = true)
                 }
             } finally {
