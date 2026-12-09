@@ -1,0 +1,11 @@
+<resources>
+    <color name="floor1">#F07A5E</color>
+    <color name="floor2">#E0A93A</color>
+    <color name="floor3">#5FB878</color>
+    <color name="floor4">#4FB3CC</color>
+    <color name="floor5">#8AA2E6</color>
+    <color name="floor6">#B58BD9</color>
+    <color name="floor7">#C99470</color>
+    <color name="notif_ink">#EDE8DC</color>
+    <color name="notif_sub">#ABA597</color>
+</resources>

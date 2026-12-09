@@ -1,6 +1,7 @@
 package app.cheungcheung.data
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.Insert
@@ -59,6 +60,9 @@ interface ParkingDao {
 
     @Update
     suspend fun update(r: ParkingRecord)
+
+    @Delete
+    suspend fun delete(r: ParkingRecord)
 }
 
 @Database(entities = [ParkingRecord::class], version = 1, exportSchema = true)

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 상태 표시줄 아이콘: 주차권 안의 층 막대 3개 (앱 아이콘 모티프) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M4,3h16v7.5a1.5,1.5 0,0 0,0 3V21H4v-7.5a1.5,1.5 0,0 0,0 -3V3z M7,6h10v2H7z M7,9.5h10v2H7z M7,13h10v2H7z" />
+</vector>

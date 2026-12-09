@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun HomeScreen() {
+    RequestPermissionsOnce()
     val ctx = LocalContext.current
     val dao = remember { AppDb.get(ctx).dao() }
     val latest by dao.latestFlow().collectAsState(initial = null)
@@ -128,10 +129,7 @@ private fun HomeScreen() {
             }
         }
 
-        Text(
-            "위젯이나 위 버튼으로 기록해요. 자동 알림은 다음 단계에서 켜집니다.",
-            color = Sub, fontSize = 13.sp,
-        )
+        CarStatus(mono)
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Text("지난 주차권", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
