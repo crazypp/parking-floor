@@ -4,6 +4,10 @@
     <!-- 차 블루투스 연결/끊김 이벤트 수신, 페어링된 기기 목록 -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 회사 지오펜스: 출근길 운전 중에만 등록한다 -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 
     <application
         android:allowBackup="true"
@@ -52,6 +56,9 @@
             android:exported="false" />
         <receiver
             android:name=".notify.ReminderReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".geo.GeofenceReceiver"
             android:exported="false" />
     </application>
 </manifest>

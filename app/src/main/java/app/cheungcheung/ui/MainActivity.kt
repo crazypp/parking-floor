@@ -129,7 +129,10 @@ private fun HomeScreen() {
             }
         }
 
-        CarStatus(mono)
+        Column {
+            CarStatus(mono)
+            CompanyStatus(mono)
+        }
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Text("지난 주차권", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))

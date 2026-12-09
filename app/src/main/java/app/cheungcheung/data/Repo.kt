@@ -64,14 +64,18 @@ object Repo {
      * 차 연결이 끊김 = 주차. 층이 비어 있는 새 주차권을 끊고 id 를 돌려준다.
      * 오늘 아직 층을 안 고른 주차권이 있으면 그것을 다시 쓴다 (끊김이 여러 번 와도 한 장).
      */
-    suspend fun onCarParked(context: Context, at: Long): Long {
+    suspend fun onCarParked(context: Context, at: Long, arrivedAt: Long? = null, ground: Float? = null, groundSamples: Int = 0): Long {
         val dao = AppDb.get(context).dao()
         val last = dao.latest()
+        val samples = if (ground != null) mergeSamples(null, ground = groundSamples) else null
         return if (last != null && last.date == today() && last.floor == null && last.btReconnectAt == null) {
-            dao.update(last.copy(btDisconnectAt = at))
+            dao.update(last.copy(btDisconnectAt = at, arrivedAt = arrivedAt ?: last.arrivedAt,
+                pGround = ground ?: last.pGround, pGroundAt = if (ground != null) arrivedAt else last.pGroundAt,
+                pSamples = if (ground != null) mergeSamples(last.pSamples, ground = groundSamples) else last.pSamples))
             last.id
         } else {
-            dao.insert(ParkingRecord(date = today(), btDisconnectAt = at))
+            dao.insert(ParkingRecord(date = today(), btDisconnectAt = at, arrivedAt = arrivedAt,
+                pGround = ground, pGroundAt = if (ground != null) arrivedAt else null, pSamples = samples))
         }
     }
 

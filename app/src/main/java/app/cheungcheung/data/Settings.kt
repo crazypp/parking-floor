@@ -3,6 +3,9 @@ package app.cheungcheung.data
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -33,15 +36,28 @@ data class AppSettings(
     val remindMinutes: Int = 30,
     /** 차에 다시 타면 지난 기록으로 */
     val fadeOnReconnect: Boolean = true,
+    /** 회사 위치 (등록 전에는 null → 위치 조건 없이 알림) */
+    val companyLat: Double? = null,
+    val companyLng: Double? = null,
+    val companyRadius: Int = 300,
+    /** 이번 출근길 지오펜스 진입 시각과 그때 지상 기압 */
+    val arrivedAt: Long? = null,
+    val groundPressure: Float? = null,
+    val groundSamples: Int = 0,
 ) {
-    fun isCommuteTime(t: LocalDateTime): Boolean {
-        val day = t.dayOfWeek.value // 월=1 … 일=7
+    val hasCompany get() = companyLat != null && companyLng != null
+
+    /** 지오펜스를 켜는 때: 출근하는 날, 시간대 시작 2시간 전부터 끝까지 (집에서 일찍 출발해도 잡히게) */
+    fun isArmTime(t: LocalDateTime): Boolean = isWorkday(t) && (t.hour * 60 + t.minute) in (windowStart - 120) until windowEnd
+
+    fun isWorkday(t: LocalDateTime): Boolean {
+        val day = t.dayOfWeek.value
         if (days and (1 shl (day - 1)) == 0) return false
         if (excludeHolidays && Holidays.isHoliday(t.toLocalDate())) return false
-        if (t.toLocalDate().toString() in customHolidays) return false
-        val m = t.hour * 60 + t.minute
-        return m in windowStart until windowEnd
+        return t.toLocalDate().toString() !in customHolidays
     }
+
+    fun isCommuteTime(t: LocalDateTime): Boolean = isWorkday(t) && (t.hour * 60 + t.minute) in windowStart until windowEnd
 }
 
 object Settings {
@@ -55,6 +71,12 @@ object Settings {
     private val NOTIFY = booleanPreferencesKey("notify")
     private val REMIND = intPreferencesKey("remind_minutes")
     private val FADE = booleanPreferencesKey("fade_on_reconnect")
+    private val COMPANY_LAT = doublePreferencesKey("company_lat")
+    private val COMPANY_LNG = doublePreferencesKey("company_lng")
+    private val COMPANY_RADIUS = intPreferencesKey("company_radius")
+    private val ARRIVED_AT = longPreferencesKey("arrived_at")
+    private val GROUND_P = floatPreferencesKey("ground_pressure")
+    private val GROUND_N = intPreferencesKey("ground_samples")
 
     private fun from(p: Preferences) = AppSettings(
         carAddress = p[CAR_ADDRESS],
@@ -67,6 +89,12 @@ object Settings {
         notifyEnabled = p[NOTIFY] ?: true,
         remindMinutes = p[REMIND] ?: 30,
         fadeOnReconnect = p[FADE] ?: true,
+        companyLat = p[COMPANY_LAT],
+        companyLng = p[COMPANY_LNG],
+        companyRadius = p[COMPANY_RADIUS] ?: 300,
+        arrivedAt = p[ARRIVED_AT],
+        groundPressure = p[GROUND_P],
+        groundSamples = p[GROUND_N] ?: 0,
     )
 
     fun flow(context: Context): Flow<AppSettings> = context.store.data.map(::from)
@@ -74,6 +102,24 @@ object Settings {
 
     suspend fun setCar(context: Context, address: String, name: String) {
         context.store.edit { it[CAR_ADDRESS] = address; it[CAR_NAME] = name }
+    }
+
+    suspend fun setCompany(context: Context, lat: Double, lng: Double) {
+        context.store.edit { it[COMPANY_LAT] = lat; it[COMPANY_LNG] = lng }
+    }
+
+    suspend fun setCompanyRadius(context: Context, meters: Int) {
+        context.store.edit { it[COMPANY_RADIUS] = meters }
+    }
+
+    suspend fun setArrived(context: Context, at: Long?) {
+        context.store.edit { if (at == null) it.remove(ARRIVED_AT) else it[ARRIVED_AT] = at }
+    }
+
+    suspend fun setGroundPressure(context: Context, hPa: Float?, samples: Int) {
+        context.store.edit {
+            if (hPa == null) { it.remove(GROUND_P); it.remove(GROUND_N) } else { it[GROUND_P] = hPa; it[GROUND_N] = samples }
+        }
     }
 }
 

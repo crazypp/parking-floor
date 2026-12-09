@@ -7,6 +7,7 @@ import android.content.Intent
 import android.util.Log
 import app.cheungcheung.data.Repo
 import app.cheungcheung.data.Settings
+import app.cheungcheung.geo.CompanyFence
 import app.cheungcheung.notify.ParkingNotifier
 import app.cheungcheung.sensor.Pressure
 import app.cheungcheung.widget.TAG
@@ -47,16 +48,21 @@ object CarEvents {
         val s = Settings.get(context)
         if (s.carAddress == null || !s.carAddress.equals(address, ignoreCase = true)) return
         val now = System.currentTimeMillis()
-        if (connected) onConnected(context, now, s.fadeOnReconnect) else onDisconnected(context, now, force)
+        if (connected) onConnected(context, now, s.fadeOnReconnect, force) else onDisconnected(context, now, force)
     }
 
     private suspend fun onDisconnected(context: Context, now: Long, force: Boolean) {
         val s = Settings.get(context)
+        CompanyFence.disarm(context)
         val commute = s.isCommuteTime(LocalDateTime.now())
         Log.i(TAG, "car disconnected commute=$commute force=$force notify=${s.notifyEnabled}")
         if (!(commute || force) || !s.notifyEnabled) return
-        // TODO(3단계): 회사 지오펜스 "도착" 표시도 확인한다.
-        val id = Repo.onCarParked(context, now)
+        val near = CompanyFence.isNearCompany(context, s, now)
+        Log.i(TAG, "near company=$near")
+        if (near == false && !force) return
+        val arrived = s.arrivedAt?.takeIf { now - it in 0..CompanyFence.ARRIVAL_VALID_MS }
+        val id = Repo.onCarParked(context, now, arrived,
+            if (arrived != null) s.groundPressure else null, s.groundSamples)
         ParkingNotifier.ask(context, id, now)
         ParkingNotifier.scheduleReminder(context, id, s.remindMinutes)
         Widgets.refresh(context)
@@ -65,8 +71,10 @@ object CarEvents {
         Repo.saveParkedPressure(context, id, hPa, n, now)
     }
 
-    private suspend fun onConnected(context: Context, now: Long, fade: Boolean) {
+    private suspend fun onConnected(context: Context, now: Long, fade: Boolean, force: Boolean) {
         ParkingNotifier.cancelAsk(context)
+        val s = Settings.get(context)
+        if (force || s.isArmTime(LocalDateTime.now())) CompanyFence.arm(context, s)
         if (!fade) return
         val id = Repo.onCarReturned(context, now)
         Log.i(TAG, "car connected, returned id=$id")
