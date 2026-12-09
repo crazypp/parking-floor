@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.util.Log
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -37,6 +39,7 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
+import app.cheungcheung.data.AppDb
 import app.cheungcheung.data.Floors
 import app.cheungcheung.data.Repo
 import app.cheungcheung.data.TicketState
@@ -52,8 +55,13 @@ class TicketWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val state = Repo.current(context)
-        provideContent { Content(state) }
+        val dao = AppDb.get(context).dao()
+        val initial = dao.latest()
+        provideContent {
+            // 세션이 살아 있는 동안 update 는 다시 그리기만 하므로, DB 를 Flow 로 구독해야 최신 기록이 보인다.
+            val record by dao.latestFlow().collectAsState(initial = initial)
+            Content(Repo.stateOf(record))
+        }
     }
 
     @Composable
