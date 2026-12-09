@@ -169,3 +169,4 @@ UI 시안: 비공개 링크 (`PRIVATE.md`)
   - 삼성 접힌 알림/헤드업은 커스텀 뷰(층 버튼 줄)만 보여 질문 문구가 안 보인다. 펼치면 질문 + 버튼.
 - 2026-12-09 3단계 구현: 회사 위치 등록 → 차 연결(흉내) → **실제 지오펜스** 즉시 진입(INITIAL_TRIGGER) + 지상 기압 → 끊김 → near=true → 알림, 기록에 arrivedAt·pGround 저장까지 실기기 확인.
   - 위치 권한을 "이번만 허용"으로 주면 ONE_TIME 표시가 남아 백그라운드에서 회수된다. 설정 화면에서 바꿔도 반영되지 않는 경우가 있어 `pm reset-permissions -p` 후 `pm grant` + `set-permission-flags user-set` 으로 바로잡았다. → 4단계 상태 점검 화면에서 권한별 상태(허용/이번만/거부)를 보여 준다.
+- 2026-12-09 릴리즈 빌드로 교체: 전용 키(`signing/release.jks`, git 제외)로 서명, 디버깅·테스트 수신기 없음. `./gradlew assembleRelease` → `app/build/outputs/apk/release/app-release.apk`. 키를 잃어버리면 앞으로 업데이트할 때 삭제 후 재설치해야 하므로 `signing/` 폴더를 따로 백업한다.

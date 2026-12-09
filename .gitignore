@@ -10,3 +10,6 @@ PRIVATE.md
 *.db
 *.db-shm
 *.db-wal
+signing/
+*.jks
+*.keystore
