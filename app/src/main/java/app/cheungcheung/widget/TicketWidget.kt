@@ -45,7 +45,7 @@ import app.cheungcheung.data.AppSettings
 import app.cheungcheung.data.Settings
 import app.cheungcheung.data.Repo
 import app.cheungcheung.data.TicketState
-import app.cheungcheung.sensor.Pressure
+import app.cheungcheung.sensor.PressureRecorder
 import app.cheungcheung.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -123,10 +123,10 @@ class RecordFloorAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val floor = parameters[FloorKey] ?: return
         val id = Repo.recordFloor(context, floor, "widget")
-        Events.log(context, "위젯에서 ${Settings.get(context).floors.name(floor)} 기록")
+        // 위젯은 DB 를 구독하고 있어 기록 즉시 다시 그려진다. 기압 측정(3초)은 따로 맡겨 다음 버튼이 밀리지 않게 한다.
+        PressureRecorder.request(context, id)
         Widgets.refresh(context)
-        val (hPa, n) = Pressure.sample(context)
-        Repo.savePressureAtRecord(context, id, hPa, n)
+        Events.log(context, "위젯에서 ${Settings.get(context).floors.name(floor)} 기록")
     }
 }
 

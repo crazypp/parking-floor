@@ -62,7 +62,7 @@ import app.cheungcheung.data.FloorSpec
 import app.cheungcheung.data.ParkingRecord
 import app.cheungcheung.data.Repo
 import app.cheungcheung.data.Settings
-import app.cheungcheung.sensor.Pressure
+import app.cheungcheung.sensor.PressureRecorder
 import app.cheungcheung.widget.TicketGeometry
 import app.cheungcheung.widget.TicketRenderer
 import app.cheungcheung.widget.Widgets
@@ -123,9 +123,8 @@ private fun HomeScreen(go: (Screen) -> Unit) {
 
     fun record(floor: Int) = scope.launch {
         val id = Repo.recordFloor(ctx, floor, "app")
+        PressureRecorder.request(ctx, id)
         Widgets.refresh(ctx)
-        val (hPa, n) = Pressure.sample(ctx)
-        Repo.savePressureAtRecord(ctx, id, hPa, n)
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {

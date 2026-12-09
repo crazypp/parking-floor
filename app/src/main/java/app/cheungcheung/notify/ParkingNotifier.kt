@@ -21,7 +21,7 @@ import app.cheungcheung.data.Events
 import app.cheungcheung.data.FloorSpec
 import app.cheungcheung.data.Repo
 import app.cheungcheung.data.Settings
-import app.cheungcheung.sensor.Pressure
+import app.cheungcheung.sensor.PressureRecorder
 import app.cheungcheung.ui.MainActivity
 import app.cheungcheung.widget.TAG
 import app.cheungcheung.widget.Widgets
@@ -175,8 +175,7 @@ class FloorActionReceiver : BroadcastReceiver() {
                 ParkingNotifier.cancelAsk(context)
                 ParkingNotifier.done(context, floor, System.currentTimeMillis())
                 Widgets.refresh(context)
-                val (hPa, n) = Pressure.sample(context)
-                Repo.savePressureAtRecord(context, id, hPa, n)
+                PressureRecorder.request(context, id)
             } finally {
                 pending.finish()
             }
