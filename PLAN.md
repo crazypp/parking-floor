@@ -167,3 +167,5 @@ UI 시안: 비공개 링크 (`PRIVATE.md`)
   - 시험 명령: `adb shell am broadcast -a app.cheungcheung.DEBUG_CAR -n app.cheungcheung/.debug.DebugCarReceiver --ez connected false --ez force true`
   - 주의: `am force-stop` 하면 앱을 다시 열기 전까지 블루투스 이벤트를 못 받는다. 시험 뒤에는 앱을 한 번 실행한다.
   - 삼성 접힌 알림/헤드업은 커스텀 뷰(층 버튼 줄)만 보여 질문 문구가 안 보인다. 펼치면 질문 + 버튼.
+- 2026-12-09 3단계 구현: 회사 위치 등록 → 차 연결(흉내) → **실제 지오펜스** 즉시 진입(INITIAL_TRIGGER) + 지상 기압 → 끊김 → near=true → 알림, 기록에 arrivedAt·pGround 저장까지 실기기 확인.
+  - 위치 권한을 "이번만 허용"으로 주면 ONE_TIME 표시가 남아 백그라운드에서 회수된다. 설정 화면에서 바꿔도 반영되지 않는 경우가 있어 `pm reset-permissions -p` 후 `pm grant` + `set-permission-flags user-set` 으로 바로잡았다. → 4단계 상태 점검 화면에서 권한별 상태(허용/이번만/거부)를 보여 준다.
