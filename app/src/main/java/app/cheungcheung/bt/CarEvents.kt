@@ -61,12 +61,12 @@ object CarEvents {
             Events.log(context, "차 연결 끊김 · 출근 시간대 아님")
             return
         }
-        val near = CompanyFence.isNearCompany(context, s, now)
+        val (near, why) = CompanyFence.isNearCompany(context, s, now)
         if (near == false && !force) {
-            Events.log(context, "차 연결 끊김 · 회사 근처 아님")
+            Events.log(context, "차 연결 끊김 · 회사 근처 아님 ($why)")
             return
         }
-        Events.log(context, "차 연결 끊김 · " + when (near) { true -> "회사 근처"; null -> "위치 모름"; false -> "시험" } + " · 알림 보냄")
+        Events.log(context, "차 연결 끊김 · " + when (near) { true -> "회사 근처"; null -> "위치 모름"; false -> "시험" } + " ($why) · 알림 보냄")
         val arrived = s.arrivedAt?.takeIf { now - it in 0..CompanyFence.ARRIVAL_VALID_MS }
         val id = Repo.onCarParked(context, now, arrived,
             if (arrived != null) s.groundPressure else null, s.groundSamples)
