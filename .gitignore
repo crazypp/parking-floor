@@ -13,3 +13,7 @@ PRIVATE.md
 signing/
 *.jks
 *.keystore
+
+# 로컬 전용 (계획 메모, 아이콘 원본 이미지)
+PLAN.md
+design/gemini/
