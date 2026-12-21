@@ -40,10 +40,8 @@ data class AppSettings(
     val companyLat: Double? = null,
     val companyLng: Double? = null,
     val companyRadius: Int = 300,
-    /** 이번 출근길 지오펜스 진입 시각과 그때 지상 기압 */
+    /** 이번 출근길 지오펜스 진입 시각 */
     val arrivedAt: Long? = null,
-    val groundPressure: Float? = null,
-    val groundSamples: Int = 0,
     val floors: FloorSpec = FloorSpec.default(),
     /** 위젯 테마 0 = 시스템, 1 = 라이트, 2 = 다크 */
     val widgetTheme: Int = 0,
@@ -80,8 +78,6 @@ object Settings {
     private val COMPANY_LNG = doublePreferencesKey("company_lng")
     private val COMPANY_RADIUS = intPreferencesKey("company_radius")
     private val ARRIVED_AT = longPreferencesKey("arrived_at")
-    private val GROUND_P = floatPreferencesKey("ground_pressure")
-    private val GROUND_N = intPreferencesKey("ground_samples")
     private val FLOOR_NAMES = stringPreferencesKey("floor_names")
     private val FLOOR_INKS = stringPreferencesKey("floor_inks")
     private val WIDGET_THEME = intPreferencesKey("widget_theme")
@@ -109,8 +105,6 @@ object Settings {
         companyLng = p[COMPANY_LNG],
         companyRadius = p[COMPANY_RADIUS] ?: 300,
         arrivedAt = p[ARRIVED_AT],
-        groundPressure = p[GROUND_P],
-        groundSamples = p[GROUND_N] ?: 0,
         floors = floorsFrom(p),
         widgetTheme = p[WIDGET_THEME] ?: 0,
         lockscreenButtons = p[LOCKSCREEN] ?: true,
@@ -153,12 +147,6 @@ object Settings {
 
     suspend fun setArrived(context: Context, at: Long?) {
         context.store.edit { if (at == null) it.remove(ARRIVED_AT) else it[ARRIVED_AT] = at }
-    }
-
-    suspend fun setGroundPressure(context: Context, hPa: Float?, samples: Int) {
-        context.store.edit {
-            if (hPa == null) { it.remove(GROUND_P); it.remove(GROUND_N) } else { it[GROUND_P] = hPa; it[GROUND_N] = samples }
-        }
     }
 }
 

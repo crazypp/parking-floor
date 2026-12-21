@@ -21,7 +21,6 @@ import app.cheungcheung.data.Events
 import app.cheungcheung.data.FloorSpec
 import app.cheungcheung.data.Repo
 import app.cheungcheung.data.Settings
-import app.cheungcheung.sensor.PressureRecorder
 import app.cheungcheung.ui.MainActivity
 import app.cheungcheung.widget.TAG
 import app.cheungcheung.widget.Widgets
@@ -170,12 +169,11 @@ class FloorActionReceiver : BroadcastReceiver() {
                     Events.log(context, "시험 알림에서 ${spec.name(floor)} 누름 (기록 안 함)")
                     return@launch
                 }
-                val id = Repo.recordFloor(context, floor, "notification")
+                Repo.recordFloor(context, floor, "notification")
                 Events.log(context, "알림에서 ${spec.name(floor)} 기록")
                 ParkingNotifier.cancelAsk(context)
                 ParkingNotifier.done(context, floor, System.currentTimeMillis())
                 Widgets.refresh(context)
-                PressureRecorder.request(context, id)
             } finally {
                 pending.finish()
             }

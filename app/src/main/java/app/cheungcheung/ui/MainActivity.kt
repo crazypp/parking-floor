@@ -62,7 +62,6 @@ import app.cheungcheung.data.FloorSpec
 import app.cheungcheung.data.ParkingRecord
 import app.cheungcheung.data.Repo
 import app.cheungcheung.data.Settings
-import app.cheungcheung.sensor.PressureRecorder
 import app.cheungcheung.widget.TicketGeometry
 import app.cheungcheung.widget.TicketRenderer
 import app.cheungcheung.widget.Widgets
@@ -122,8 +121,7 @@ private fun HomeScreen(go: (Screen) -> Unit) {
     val health = rememberHealth()
 
     fun record(floor: Int) = scope.launch {
-        val id = Repo.recordFloor(ctx, floor, "app")
-        PressureRecorder.request(ctx, id)
+        Repo.recordFloor(ctx, floor, "app")
         Widgets.refresh(ctx)
     }
 
@@ -222,17 +220,13 @@ private fun HistoryRow(r: ParkingRecord, spec: FloorSpec) {
         append(at?.format(timeFmt) ?: "--:--")
         r.btReconnectAt?.let { append(" → ").append(Repo.millisToLocal(it).format(timeFmt)) }
     }
-    val pressure = r.pParked ?: r.pAtRecord
     Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(width = 46.dp, height = 32.dp).border(2.dp, color, RoundedCornerShape(4.dp)),
             contentAlignment = Alignment.Center,
         ) { Text(spec.short(floor), color = color, fontFamily = fonts.barlow, fontSize = 20.sp) }
         Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(at?.format(dateFmt) ?: r.date, color = C.Ink, fontSize = 14.sp)
-            pressure?.let { Text("%.2f hPa".format(it), color = C.Sub, fontSize = 11.sp, fontFamily = fonts.mono) }
-        }
+        Text(at?.format(dateFmt) ?: r.date, color = C.Ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
         Text(time, color = C.Sub, fontSize = 13.sp, fontFamily = fonts.mono)
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(C.Line2))

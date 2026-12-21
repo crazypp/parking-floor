@@ -3,8 +3,6 @@ package app.cheungcheung.ui
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings as SysSettings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,11 +33,8 @@ import app.cheungcheung.data.AppSettings
 import app.cheungcheung.data.Events
 import app.cheungcheung.data.Holidays
 import app.cheungcheung.data.Settings
-import app.cheungcheung.export.CsvExport
 import app.cheungcheung.widget.Widgets
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 private fun hm(m: Int) = "%02d:%02d".format(m / 60, m % 60)
@@ -65,14 +60,6 @@ fun SettingsScreen(go: (Screen) -> Unit) {
     var companyOpen by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<String?>(null) }
-
-    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) scope.launch {
-            val n = withContext(Dispatchers.IO) { CsvExport.write(ctx, uri) }
-            toast = "${n}건을 내보냈어요"
-            Events.log(ctx, "기록 ${n}건 CSV 내보내기")
-        }
-    }
 
     fun refreshWidget() = scope.launch { Widgets.refresh(ctx) }
 
@@ -129,9 +116,6 @@ fun SettingsScreen(go: (Screen) -> Unit) {
             }
         }
         Section("09", "기타") {
-            LinkRow("기록 내보내기 (CSV)", "층 · 시각 · 기압 포함") {
-                exporter.launch("cheungcheung-${LocalDate.now()}.csv")
-            }
             DangerRow("주차 기록 모두 지우기") { confirmClear = true }
             LinkRow("앱 정보", BuildConfig.VERSION_NAME, onClick = null)
         }
@@ -141,7 +125,7 @@ fun SettingsScreen(go: (Screen) -> Unit) {
     if (companyOpen) CompanyDialog(s, fonts.mono) { companyOpen = false }
     if (confirmClear) ConfirmDialog(
         title = "주차 기록을 모두 지울까요?",
-        body = "지난 주차권과 기압 기록이 모두 지워져요. 설정은 그대로예요. 먼저 CSV로 내보내 두면 좋아요.",
+        body = "지난 주차권이 모두 지워져요. 설정은 그대로예요.",
         confirm = "모두 지우기",
         onDismiss = { confirmClear = false },
     ) {

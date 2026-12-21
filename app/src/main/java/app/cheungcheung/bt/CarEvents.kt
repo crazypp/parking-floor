@@ -10,7 +10,6 @@ import app.cheungcheung.data.Repo
 import app.cheungcheung.data.Settings
 import app.cheungcheung.geo.CompanyFence
 import app.cheungcheung.notify.ParkingNotifier
-import app.cheungcheung.sensor.Pressure
 import app.cheungcheung.widget.TAG
 import app.cheungcheung.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
@@ -68,14 +67,10 @@ object CarEvents {
         }
         Events.log(context, "차 연결 끊김 · " + when (near) { true -> "회사 근처"; null -> "위치 모름"; false -> "시험" } + " ($why) · 알림 보냄")
         val arrived = s.arrivedAt?.takeIf { now - it in 0..CompanyFence.ARRIVAL_VALID_MS }
-        val id = Repo.onCarParked(context, now, arrived,
-            if (arrived != null) s.groundPressure else null, s.groundSamples)
+        val id = Repo.onCarParked(context, now, arrived)
         ParkingNotifier.ask(context, id, now)
         ParkingNotifier.scheduleReminder(context, id, s.remindMinutes)
         Widgets.refresh(context)
-        val (hPa, n) = Pressure.sample(context)
-        Log.i(TAG, "parked pressure id=$id hPa=$hPa samples=$n")
-        Repo.saveParkedPressure(context, id, hPa, n, now)
     }
 
     private suspend fun onConnected(context: Context, now: Long, fade: Boolean, force: Boolean) {
@@ -87,9 +82,5 @@ object CarEvents {
         Log.i(TAG, "car connected, returned id=$id")
         if (id != null) Events.log(context, "차 다시 연결 · 지난 기록으로")
         Widgets.refresh(context)
-        if (id != null) {
-            val (hPa, n) = Pressure.sample(context)
-            Repo.saveReturnPressure(context, id, hPa, n, now)
-        }
     }
 }

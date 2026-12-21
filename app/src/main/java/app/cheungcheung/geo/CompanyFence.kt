@@ -13,7 +13,6 @@ import android.util.Log
 import app.cheungcheung.data.AppSettings
 import app.cheungcheung.data.Events
 import app.cheungcheung.data.Settings
-import app.cheungcheung.sensor.Pressure
 import app.cheungcheung.widget.TAG
 import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.Geofence
@@ -62,7 +61,6 @@ object CompanyFence {
         if (!s.hasCompany) return
         if (!hasFine(ctx) || !hasBackground(ctx)) { Log.w(TAG, "fence: location permission missing"); return }
         Settings.setArrived(ctx, null)
-        Settings.setGroundPressure(ctx, null, 0)
         val fence = Geofence.Builder()
             .setRequestId(FENCE_ID)
             .setCircularRegion(s.companyLat!!, s.companyLng!!, s.companyRadius.toFloat())
@@ -84,13 +82,11 @@ object CompanyFence {
             .onSuccess { Log.i(TAG, "fence disarmed") }
     }
 
-    /** 지오펜스 진입: 도착 시각과 지상 기압을 기억해 둔다 */
+    /** 지오펜스 진입: 도착 시각을 기억해 둔다 */
     suspend fun onEnter(ctx: Context) {
         val now = System.currentTimeMillis()
         Settings.setArrived(ctx, now)
-        val (hPa, n) = Pressure.sample(ctx)
-        Settings.setGroundPressure(ctx, hPa, n)
-        Events.log(ctx, "회사 도착 (지상 기압 ${hPa ?: "-"} hPa)")
+        Events.log(ctx, "회사 도착")
     }
 
     /** [near] true / false / null(알 수 없음 → 알림을 띄우는 쪽으로), [why] 는 동작 기록에 남길 근거 */
