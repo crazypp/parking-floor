@@ -89,7 +89,7 @@ class TicketWidget : GlanceAppWidget() {
                 contentScale = ContentScale.FillBounds,
                 modifier = GlanceModifier.fillMaxSize(),
             )
-            if (g.compact) {
+            if (!g.hasButtons) {
                 Box(modifier = GlanceModifier.fillMaxSize().clickable(openApp)) {}
             } else {
                 Column(modifier = GlanceModifier.fillMaxSize()) {

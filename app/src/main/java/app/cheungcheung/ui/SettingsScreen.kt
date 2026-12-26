@@ -100,7 +100,7 @@ fun SettingsScreen(go: (Screen) -> Unit) {
             }
         }
         Section("06", "퇴근") {
-            SwitchRow("차에 다시 타면 지난 기록으로", "위젯 도장이 회색으로 바래요", s.fadeOnReconnect) { scope.launch { Settings.setFade(ctx, it) } }
+            SwitchRow("차에 다시 타면 지난 기록으로", "위젯 주차권이 회색으로 바래요", s.fadeOnReconnect) { scope.launch { Settings.setFade(ctx, it) } }
         }
         Section("07", "위젯") {
             // 화면 순서: 라이트 / 다크 / 시스템, 저장 값: 1 / 2 / 0

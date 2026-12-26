@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
@@ -17,7 +18,12 @@ import java.util.Locale
 
 /** 주차권 배치 (dp). 위젯·앱의 투명 버튼이 같은 값을 쓴다. */
 data class TicketGeometry(val widthDp: Float, val heightDp: Float) {
-    val compact = widthDp < 230f || heightDp < 100f
+    /** 아이콘 크기(1x1): 주차권만 */
+    val tiny = widthDp < 110f
+    /** 한 칸 높이: 주차권과 시각만 가로로. 셀이 큰 런처는 한 칸이 100dp 를 넘기도 한다. */
+    val strip = !tiny && (heightDp < 100f || (heightDp < 135f && widthDp >= 230f))
+    val compact = !tiny && !strip && widthDp < 230f
+    val hasButtons = !tiny && !strip && !compact
     val buttonAreaDp = (heightDp * 0.38f).coerceIn(56f, 76f)
     val tearYDp = heightDp - buttonAreaDp
     val buttonPadDp = 12f
@@ -33,6 +39,12 @@ object TicketRenderer {
         val sub = if (dark) 0xFFABA597.toInt() else 0xFF5E5B53.toInt()
         val line = if (dark) 0xFF4A4842.toInt() else 0xFFD6CFBE.toInt()
         val faded = if (dark) 0xFF6F6B62.toInt() else 0xFFA9A497.toInt()
+        /** 홈 화면 폴더와 같은 반투명 바탕 (다크는 One UI 폴더 실측) */
+        val panel = if (dark) 0xAA000408.toInt() else 0xB3FFFFFF.toInt()
+        /** 오늘 주차권 위의 글자. 다크 잉크는 밝고 라이트 잉크는 짙다. */
+        val onTicket = if (dark) 0xFF1B1A18.toInt() else 0xFFFFFFFF.toInt()
+        val pastTicket = if (dark) 0x40FFFFFF else 0x2E000000
+        val onPastTicket = if (dark) 0xCCFFFFFF.toInt() else 0x99000000.toInt()
     }
 
     private var fonts: Triple<Typeface, Typeface, Typeface>? = null
@@ -42,6 +54,11 @@ object TicketRenderer {
         Typeface.createFromAsset(ctx.assets, "fonts/IBMPlexMono-SemiBold.ttf"),
     ).also { fonts = it }
 
+    /** 1x1 칸에서 남는 높이 중 위쪽 몫. 아래에 이름이 붙는 홈 화면 아이콘과 높이를 맞춘다 (One UI 실측). */
+    private const val ICON_TOP_RATIO = 0.19f
+    private const val ICON_CORNER_RATIO = 0.36f
+    private const val PANEL_CORNER_DP = 20f
+    private const val EMPTY_STRIP_TEXT = "주차 기록 없음 · 눌러서 기록"
     private val dateFmt = DateTimeFormatter.ofPattern("MM.dd E", Locale.KOREAN)
     private val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -70,7 +87,12 @@ object TicketRenderer {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val pal = Palette(dark)
-        if (g.compact) drawCompact(ctx, c, state, spec, dark, w, h, d, pal) else drawFull(ctx, c, state, spec, dark, g, w, h, d, pal)
+        when {
+            g.tiny -> drawTiny(ctx, c, state, spec, dark, w, h, d, pal)
+            g.strip -> drawStrip(ctx, c, state, spec, dark, w, h, d, pal)
+            g.compact -> drawCompact(ctx, c, state, spec, dark, w, h, d, pal)
+            else -> drawFull(ctx, c, state, spec, dark, g, w, h, d, pal)
+        }
         return bmp
     }
 
@@ -152,7 +174,7 @@ object TicketRenderer {
 
     private fun drawCompact(ctx: Context, c: Canvas, state: TicketState, spec: FloorSpec, dark: Boolean, w: Int, h: Int, d: Float, pal: Palette) {
         val (barlow, mono, monoSemi) = fonts(ctx)
-        c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), 6 * d, 6 * d, paint(pal.paper))
+        c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), PANEL_CORNER_DP * d, PANEL_CORNER_DP * d, paint(pal.panel))
         val (label, time, date) = texts(state)
         val small = paint(pal.sub, Typeface.DEFAULT, 11 * d)
         c.drawText("층층", 14 * d, 14 * d - small.ascent(), small)
@@ -168,9 +190,84 @@ object TicketRenderer {
             c.drawText("눌러서 기록", w / 2f, h / 2f, tp)
             return
         }
-        drawStamp(c, box, spec.short(floor), if (state.active) spec.ink(floor, dark) else pal.faded, barlow, d, -4f)
+        drawTicket(c, box, state, spec, floor, dark, barlow, pal)
         val bottom = paint(if (state.active) pal.ink else pal.sub, if (state.active) monoSemi else mono, 14 * d).apply { textAlign = Paint.Align.CENTER }
         c.drawText(if (state.active) time else label.substringBefore(" ·"), w / 2f, h - 12 * d, bottom)
+    }
+
+    /** 한 칸 높이(4x1): 왼쪽 주차권, 오른쪽에 라벨·날짜와 시각 */
+    private fun drawStrip(ctx: Context, c: Canvas, state: TicketState, spec: FloorSpec, dark: Boolean, w: Int, h: Int, d: Float, pal: Palette) {
+        val (barlow, _, monoSemi) = fonts(ctx)
+        c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), PANEL_CORNER_DP * d, PANEL_CORNER_DP * d, paint(pal.panel))
+        val floor = state.floor
+        if (floor == null) {
+            val tp = paint(pal.sub, Typeface.DEFAULT, 14 * d).apply { textAlign = Paint.Align.CENTER }
+            fitText(tp, EMPTY_STRIP_TEXT, w - 28 * d)
+            c.drawText(EMPTY_STRIP_TEXT, w / 2f, h / 2f - (tp.ascent() + tp.descent()) / 2, tp)
+            return
+        }
+
+        val pad = 16 * d
+        val sh = (h - 14 * d).coerceAtMost(72 * d).coerceAtMost((w - 2 * pad) / 1.48f)
+        val box = RectF(pad, (h - sh) / 2, pad + sh * 1.48f, (h + sh) / 2)
+        drawTicket(c, box, state, spec, floor, dark, barlow, pal)
+
+        val maxW = w - pad - box.right - 12 * d
+        if (maxW < 60 * d) return
+        val (label, time, date) = texts(state)
+        val top = label.substringBefore(" ·") + " · " + date
+        val l1 = paint(pal.sub, Typeface.DEFAULT, 12 * d).apply { textAlign = Paint.Align.RIGHT }
+        val l2 = paint(if (state.active) pal.ink else pal.sub, monoSemi, 22 * d).apply { textAlign = Paint.Align.RIGHT }
+        fitText(l1, top, maxW)
+        fitText(l2, time, maxW)
+        val h1 = l1.descent() - l1.ascent()
+        val y = (h - h1 - (l2.descent() - l2.ascent())) / 2
+        c.drawText(top, w - pad, y - l1.ascent(), l1)
+        c.drawText(time, w - pad, y + h1 - l2.ascent(), l2)
+    }
+
+    /** 아이콘 크기(1x1): 옆 폴더 아이콘과 같은 크기·높이의 정사각형에 주차권만. 나머지는 투명 */
+    private fun drawTiny(ctx: Context, c: Canvas, state: TicketState, spec: FloorSpec, dark: Boolean, w: Int, h: Int, d: Float, pal: Palette) {
+        val side = minOf(w, h).toFloat()
+        val left = (w - side) / 2
+        val top = (h - side) * ICON_TOP_RATIO
+        val card = RectF(left, top, left + side, top + side)
+        c.drawRoundRect(card, side * ICON_CORNER_RATIO, side * ICON_CORNER_RATIO, paint(pal.panel))
+        val floor = state.floor
+        val innerW = side * 0.82f
+        if (floor == null) {
+            val tp = paint(pal.sub, Typeface.DEFAULT, 14 * d).apply { textAlign = Paint.Align.CENTER }
+            fitText(tp, "기록 없음", innerW)
+            c.drawText("기록 없음", card.centerX(), card.centerY() - (tp.ascent() + tp.descent()) / 2, tp)
+            return
+        }
+
+        val sh = innerW / 1.48f
+        val box = RectF(card.centerX() - innerW / 2, card.centerY() - sh / 2, card.centerX() + innerW / 2, card.centerY() + sh / 2)
+        drawTicket(c, box, state, spec, floor, dark, fonts(ctx).first, pal)
+    }
+
+    /** 폭을 넘으면 글자 크기를 줄인다 */
+    private fun fitText(p: Paint, text: String, maxW: Float) {
+        val width = p.measureText(text)
+        if (width > maxW) p.textSize *= maxW / width
+    }
+
+    /** 양쪽에 홈이 있는 작은 주차권. 오늘 기록은 층 색, 지난 기록은 회색 */
+    private fun drawTicket(c: Canvas, box: RectF, state: TicketState, spec: FloorSpec, floor: Int, dark: Boolean, tf: Typeface, pal: Palette) {
+        val bh = box.height()
+        val ticket = Path().apply { addRoundRect(box, bh * 0.14f, bh * 0.14f, Path.Direction.CW) }
+        val notches = Path().apply {
+            addCircle(box.left, box.centerY(), bh * 0.15f, Path.Direction.CW)
+            addCircle(box.right, box.centerY(), bh * 0.15f, Path.Direction.CW)
+        }
+        ticket.op(notches, Path.Op.DIFFERENCE)
+        c.drawPath(ticket, paint(if (state.active) spec.ink(floor, dark) else pal.pastTicket))
+
+        val text = spec.short(floor)
+        val tp = paint(if (state.active) pal.onTicket else pal.onPastTicket, tf, bh * 0.78f).apply { textAlign = Paint.Align.CENTER }
+        fitText(tp, text, box.width() - bh * 0.44f)
+        c.drawText(text, box.centerX(), box.centerY() - (tp.ascent() + tp.descent()) / 2, tp)
     }
 
     /** 이중 테두리 고무도장 */
@@ -183,8 +280,7 @@ object TicketRenderer {
         val inner = paint(color).apply { style = Paint.Style.STROKE; strokeWidth = 2 * d; this.alpha = alpha }
         c.drawRoundRect(RectF(box.left + 7 * d, box.top + 7 * d, box.right - 7 * d, box.bottom - 7 * d), 3 * d, 3 * d, inner)
         val tp = paint(color, tf, box.height() * 0.72f).apply { textAlign = Paint.Align.CENTER; this.alpha = alpha }
-        val maxW = box.width() - 18 * d
-        if (tp.measureText(text) > maxW) tp.textSize *= maxW / tp.measureText(text)
+        fitText(tp, text, box.width() - 18 * d)
         c.drawText(text, box.centerX(), box.centerY() - (tp.ascent() + tp.descent()) / 2, tp)
         c.restore()
     }
